@@ -7,43 +7,30 @@
 vim.g.mapleader = ","
 
 -- Basic Settings
-vim.opt.compatible = false             -- Disable compatibility to old-time vi
 vim.opt.showmatch = true               -- Show matching brackets
 vim.opt.mouse = "a"                    -- Enable mouse support
-vim.opt.hlsearch = true                -- Highlight search results
-vim.opt.incsearch = true               -- Incremental search
 vim.opt.tabstop = 4                    -- Number of columns occupied by a tab
 vim.opt.softtabstop = 4                -- Number of spaces in tab when editing
 vim.opt.expandtab = true               -- Convert tabs to spaces
 vim.opt.shiftwidth = 4                 -- Width for autoindents
-vim.opt.autoindent = true              -- Auto indent new lines
 vim.opt.number = true                  -- Show line numbers
+vim.opt.relativenumber = true          -- Show line numbers relative to the cursor
 vim.opt.wildmode = {"longest", "list"} -- Bash-like tab completions
-vim.opt.colorcolumn = "120"             -- Set an 80 column border
+vim.opt.colorcolumn = "120"            -- Set a 120 column border
 vim.opt.signcolumn = "yes"             -- allow space for thing
 --vim.opt.cursorline = true              -- Highlight current line
-vim.opt.ttyfast = true                 -- Speed up scrolling
 vim.opt.clipboard = "unnamedplus"      -- Use system clipboard
 vim.opt.wrap = false
-
--- Syntax Highlighting and Filetype Detection
-vim.cmd("filetype plugin indent on")   -- Enable file type detection and plugins
-vim.cmd("syntax on")                   -- Enable syntax highlighting
 
 -- Optional Settings (Uncomment if needed)
 -- vim.opt.spell = true                  -- Enable spell check
 vim.opt.swapfile = false              -- Disable creating swap files
 vim.opt.backupdir = vim.fn.expand("~/.cache/vim") -- Directory for backup files
 
---opens vsp to the right 
+--opens vsp to the right
 vim.opt.splitright = true
 
 vim.g.have_nerd_font = false
-
--- Make line numbers default
-vim.opt.relativenumber = true
--- You can also add relative line numbers, to help with jumping.
---  Experiment for yourself to see if you like it!
 
 -- Case-insensitive searching UNLESS \C or one or more capital letters in the search term
 vim.opt.ignorecase = true
@@ -68,14 +55,37 @@ vim.cmd.colorscheme("default-plus")
 
 -- REMAPS --
 -- open netrw
-vim.keymap.set("n", "<leader>pv", vim.cmd.Ex)
+vim.keymap.set("n", "<leader>pv", vim.cmd.Ex, { desc = 'Open netrw' })
 
 -- ============================== PLUGINS =============================
 -- Managed by the built-in vim.pack; versions are pinned in nvim-pack-lock.json
 -- Update with :lua vim.pack.update()
+
+-- Rebuild the treesitter parsers whenever nvim-treesitter is updated.
+-- Must be defined before vim.pack.add() so it also fires on the first install.
+vim.api.nvim_create_autocmd('PackChanged', {
+    group = vim.api.nvim_create_augroup('custom-pack-changed', { clear = true }),
+    callback = function(ev)
+        local name, kind = ev.data.spec.name, ev.data.kind
+        if name == 'nvim-treesitter' and kind == 'update' then
+            if not ev.data.active then
+                vim.cmd.packadd('nvim-treesitter')
+            end
+            vim.cmd('TSUpdate')
+        end
+    end,
+})
+
 vim.pack.add({
     'https://github.com/nvim-mini/mini.pick',
+    'https://github.com/nvim-mini/mini.clue',
+    'https://github.com/mason-org/mason.nvim',
+    'https://github.com/neovim/nvim-lspconfig',
+    { src = 'https://github.com/nvim-treesitter/nvim-treesitter', version = 'main' },
 })
+
+-- LSP, code completion and treesitter highlighting -> lua/languages.lua
+require('languages')
 
 -- mini.pick config this is the thing for fuzzy finding (uses rg / fd when available)
 local pick = require('mini.pick')
@@ -105,6 +115,43 @@ vim.keymap.set('n', '<leader>fg', pick.builtin.grep_live, { desc = 'Pick live gr
 vim.keymap.set('n', '<leader>fb', pick.builtin.buffers, { desc = 'Pick buffers' })
 vim.keymap.set('n', '<leader>fh', pick.builtin.help, { desc = 'Pick help tags' })
 
+-- mini.clue shows a popup with the available keys after pressing a trigger key (like <leader>)
+local clue = require('mini.clue')
+clue.setup({
+    triggers = {
+        { mode = 'n', keys = '<Leader>' },
+        { mode = 'x', keys = '<Leader>' },
+        { mode = 'n', keys = 'g' },
+        { mode = 'x', keys = 'g' },
+        { mode = 'n', keys = "'" },
+        { mode = 'n', keys = '`' },
+        { mode = 'x', keys = "'" },
+        { mode = 'x', keys = '`' },
+        { mode = 'n', keys = '"' },
+        { mode = 'x', keys = '"' },
+        { mode = 'i', keys = '<C-r>' },
+        { mode = 'c', keys = '<C-r>' },
+        { mode = 'n', keys = '<C-w>' },
+        { mode = 'n', keys = 'z' },
+        { mode = 'x', keys = 'z' },
+        { mode = 'n', keys = '[' },
+        { mode = 'n', keys = ']' },
+        { mode = 'i', keys = '<C-x>' },
+    },
+    clues = {
+        { mode = 'n', keys = '<Leader>f', desc = '+Find' },
+        { mode = 'n', keys = '<Leader>t', desc = '+Terminal' },
+        clue.gen_clues.builtin_completion(),
+        clue.gen_clues.g(),
+        clue.gen_clues.marks(),
+        clue.gen_clues.registers(),
+        clue.gen_clues.windows(),
+        clue.gen_clues.z(),
+        clue.gen_clues.square_brackets(),
+    },
+    window = { delay = 300 },
+})
+
 -- ============================== TERMINAL CONFIG =============================
 -- exit terminal
 vim.api.nvim_set_keymap('t', '<leader>te', [[<C-\><C-n>]], { noremap = true, silent = true })
@@ -121,11 +168,11 @@ vim.keymap.set("n", "<leader>ts", function()
     vim.cmd.term()
     vim.cmd.wincmd("J")
     vim.api.nvim_win_set_height(0,10)
-end)
+end, { desc = 'Open small terminal' })
 -- ============================== Execute lua =============================
-vim.keymap.set("n", "<leader><leader>x", "<cmd>source %<CR>")
-vim.keymap.set("n", "<leader>x", ":.lua<CR>")
-vim.keymap.set("v", "<leader>x", ":lua<CR>")
+vim.keymap.set("n", "<leader><leader>x", "<cmd>source %<CR>", { desc = 'Source current file' })
+vim.keymap.set("n", "<leader>x", ":.lua<CR>", { desc = 'Execute line as lua' })
+vim.keymap.set("v", "<leader>x", ":lua<CR>", { desc = 'Execute selection as lua' })
 
 -- custom listener to highlight text on yanking
 vim.api.nvim_create_autocmd('TextYankPost', {
