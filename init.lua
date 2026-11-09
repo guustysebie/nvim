@@ -3,10 +3,12 @@
 --ripgrep
 -- on windows choco install mingw on linux just need a c compiler and make I suppose
 
+-- Leader must be set before any <leader> mapping is defined
+vim.g.mapleader = ","
+
 -- Basic Settings
 vim.opt.compatible = false             -- Disable compatibility to old-time vi
 vim.opt.showmatch = true               -- Show matching brackets
-vim.opt.ignorecase = true              -- Case insensitive search
 vim.opt.mouse = "a"                    -- Enable mouse support
 vim.opt.hlsearch = true                -- Highlight search results
 vim.opt.incsearch = true               -- Incremental search
@@ -35,7 +37,6 @@ vim.opt.backupdir = vim.fn.expand("~/.cache/vim") -- Directory for backup files
 
 --opens vsp to the right 
 vim.opt.splitright = true
-vim.opt.clipboard = "unnamedplus"
 
 vim.g.have_nerd_font = false
 
@@ -65,38 +66,43 @@ vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>')
 vim.cmd [[colorscheme default]]
 
 -- REMAPS --
-vim.g.mapleader = ","
--- open netrw 
+-- open netrw
 vim.keymap.set("n", "<leader>pv", vim.cmd.Ex)
 
+-- ============================== PLUGINS =============================
+-- Managed by the built-in vim.pack; versions are pinned in nvim-pack-lock.json
+-- Update with :lua vim.pack.update()
+vim.pack.add({
+    'https://github.com/nvim-mini/mini.pick',
+})
 
-
--- Telescope config this is the thing for fuzzy finding
-local status, telescope_builtin = pcall(require, 'telescope.builtin')
-if status then
-    -- Module is available, use it
-    local builtin = require('telescope.builtin')
-    vim.keymap.set('n', '<leader>ff', builtin.find_files, { desc = 'Telescope find files' })
-    vim.keymap.set('n', '<leader>fg', builtin.live_grep, { desc = 'Telescope live grep' })
-    vim.keymap.set('n', '<leader>fb', builtin.buffers, { desc = 'Telescope buffers' })
-    vim.keymap.set('n', '<leader>fh', builtin.help_tags, { desc = 'Telescope help tags' })
-    require('telescope').setup{
-        pickers = {
-            find_files = {
-                theme="ivy"
-            },
-            live_grep = {
-                theme="ivy"
+-- mini.pick config this is the thing for fuzzy finding (uses rg / fd when available)
+local pick = require('mini.pick')
+pick.setup({
+    source = {
+        -- the fallback file/directory icons are nerd font glyphs, so only show them when one is available
+        show = function(buf_id, items, query)
+            pick.default_show(buf_id, items, query, { show_icons = vim.g.have_nerd_font })
+        end,
+    },
+    -- full width window at the bottom of the screen, like telescope's ivy theme
+    window = {
+        config = function()
+            local height = math.floor(0.4 * vim.o.lines)
+            return {
+                anchor = 'NW',
+                row = vim.o.lines - height,
+                col = 0,
+                width = vim.o.columns,
+                height = height,
             }
-        }
-    }
-else
-    -- Module is not installed, handle it gracefully
-    print("Telescope is not installed")
-end
-
---if  package.loaded['telescope.builtin'] then
---end
+        end,
+    },
+})
+vim.keymap.set('n', '<leader>ff', pick.builtin.files, { desc = 'Pick find files' })
+vim.keymap.set('n', '<leader>fg', pick.builtin.grep_live, { desc = 'Pick live grep' })
+vim.keymap.set('n', '<leader>fb', pick.builtin.buffers, { desc = 'Pick buffers' })
+vim.keymap.set('n', '<leader>fh', pick.builtin.help, { desc = 'Pick help tags' })
 
 -- ============================== TERMINAL CONFIG =============================
 -- exit terminal
@@ -125,7 +131,7 @@ vim.api.nvim_create_autocmd('TextYankPost', {
     desc = 'Highlight when yanking text',
     group = vim.api.nvim_create_augroup('kickstart-highlight-yank', {clear = true}),
     callback = function()
-        vim.highlight.on_yank()
+        vim.hl.on_yank()
     end
 })
 
@@ -175,7 +181,6 @@ for _, file in ipairs(vim.fn.glob(generated_dir .. '/*.lua', false, true)) do
                     if not cmd_ok then
                         vim.notify('could not create command for ' .. name .. ': ' .. tostring(err), vim.log.levels.WARN)
                     end
-                else 
                 end
             end
         end
