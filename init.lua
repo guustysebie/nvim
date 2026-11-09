@@ -63,7 +63,8 @@ vim.opt.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
 --  See `:help hlsearch`
 vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>')
 
-vim.cmd [[colorscheme default]]
+-- default colorscheme with colored keywords and types -> colors/default-plus.lua
+vim.cmd.colorscheme("default-plus")
 
 -- REMAPS --
 -- open netrw
