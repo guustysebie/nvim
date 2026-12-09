@@ -104,6 +104,18 @@ local function jdtls_java_home()
     return vim.fs.joinpath(sdkman_dir, best_name)
 end
 
+-- Keep the eclipse metadata (.project, .classpath, .settings) in the jdtls workspace
+-- instead of writing it into every project directory.
+vim.lsp.config('jdtls', {
+    settings = {
+        java = {
+            import = {
+                generatesMetadataFilesAtProjectRoot = false,
+            },
+        },
+    },
+})
+
 local jdtls_home = jdtls_java_home()
 if jdtls_home then
     vim.lsp.config('jdtls', { cmd_env = { JAVA_HOME = jdtls_home } })

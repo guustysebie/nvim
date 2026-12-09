@@ -158,10 +158,23 @@ vim.api.nvim_set_keymap('t', '<leader>te', [[<C-\><C-n>]], { noremap = true, sil
 vim.api.nvim_create_autocmd('TermOpen', {
     group = vim.api.nvim_create_augroup('custom-rem-open',{clear =true}),
     callback = function()
-        vim.opt.number = false
-        vim.opt.relativenumber = false
+        -- only for the terminal window, not for every window opened afterwards
+        vim.opt_local.number = false
+        vim.opt_local.relativenumber = false
+        vim.cmd.startinsert()
     end
 })
+-- start typing right away when moving into a terminal window
+vim.api.nvim_create_autocmd('BufEnter', {
+    group = vim.api.nvim_create_augroup('custom-term-enter', { clear = true }),
+    pattern = 'term://*',
+    command = 'startinsert',
+})
+-- <A-h/j/k/l> moves between windows, also straight out of a terminal
+for _, key in ipairs({ 'h', 'j', 'k', 'l' }) do
+    vim.keymap.set('n', '<A-' .. key .. '>', '<C-w>' .. key, { desc = 'Go to window ' .. key })
+    vim.keymap.set('t', '<A-' .. key .. '>', [[<C-\><C-n><C-w>]] .. key, { desc = 'Go to window ' .. key })
+end
 -- open a small terminal
 vim.keymap.set("n", "<leader>ts", function() 
     vim.cmd.vnew()
@@ -199,6 +212,9 @@ vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
 -- :OpenCmp                                                 -> lua/itext-open-cmp.lua
 require('itext-replace-pdf')
 require('itext-open-cmp')
+
+-- :Wsp <name> opens the java and dotnet repo of <name> next to each other -> lua/workspaces.lua
+require('workspaces')
 
 -- =============================== Fennel generated functions =============
 -- Every function exported from lua/generated/*.lua becomes:
