@@ -3,46 +3,34 @@
 --ripgrep
 -- on windows choco install mingw on linux just need a c compiler and make I suppose
 
+-- Leader must be set before any <leader> mapping is defined
+vim.g.mapleader = ","
+
 -- Basic Settings
-vim.opt.compatible = false             -- Disable compatibility to old-time vi
 vim.opt.showmatch = true               -- Show matching brackets
-vim.opt.ignorecase = true              -- Case insensitive search
 vim.opt.mouse = "a"                    -- Enable mouse support
-vim.opt.hlsearch = true                -- Highlight search results
-vim.opt.incsearch = true               -- Incremental search
 vim.opt.tabstop = 4                    -- Number of columns occupied by a tab
 vim.opt.softtabstop = 4                -- Number of spaces in tab when editing
 vim.opt.expandtab = true               -- Convert tabs to spaces
 vim.opt.shiftwidth = 4                 -- Width for autoindents
-vim.opt.autoindent = true              -- Auto indent new lines
 vim.opt.number = true                  -- Show line numbers
+vim.opt.relativenumber = true          -- Show line numbers relative to the cursor
 vim.opt.wildmode = {"longest", "list"} -- Bash-like tab completions
-vim.opt.colorcolumn = "120"             -- Set an 80 column border
+vim.opt.colorcolumn = "120"            -- Set a 120 column border
 vim.opt.signcolumn = "yes"             -- allow space for thing
 --vim.opt.cursorline = true              -- Highlight current line
-vim.opt.ttyfast = true                 -- Speed up scrolling
 vim.opt.clipboard = "unnamedplus"      -- Use system clipboard
 vim.opt.wrap = false
-
--- Syntax Highlighting and Filetype Detection
-vim.cmd("filetype plugin indent on")   -- Enable file type detection and plugins
-vim.cmd("syntax on")                   -- Enable syntax highlighting
 
 -- Optional Settings (Uncomment if needed)
 -- vim.opt.spell = true                  -- Enable spell check
 vim.opt.swapfile = false              -- Disable creating swap files
 vim.opt.backupdir = vim.fn.expand("~/.cache/vim") -- Directory for backup files
 
---opens vsp to the right 
+--opens vsp to the right
 vim.opt.splitright = true
-vim.opt.clipboard = "unnamedplus"
 
 vim.g.have_nerd_font = false
-
--- Make line numbers default
-vim.opt.relativenumber = true
--- You can also add relative line numbers, to help with jumping.
---  Experiment for yourself to see if you like it!
 
 -- Case-insensitive searching UNLESS \C or one or more capital letters in the search term
 vim.opt.ignorecase = true
@@ -62,41 +50,107 @@ vim.opt.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
 --  See `:help hlsearch`
 vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>')
 
-vim.cmd [[colorscheme default]]
+-- default colorscheme with colored keywords and types -> colors/default-plus.lua
+vim.cmd.colorscheme("default-plus")
 
 -- REMAPS --
-vim.g.mapleader = ","
--- open netrw 
-vim.keymap.set("n", "<leader>pv", vim.cmd.Ex)
+-- open netrw
+vim.keymap.set("n", "<leader>pv", vim.cmd.Ex, { desc = 'Open netrw' })
 
+-- ============================== PLUGINS =============================
+-- Managed by the built-in vim.pack; versions are pinned in nvim-pack-lock.json
+-- Update with :lua vim.pack.update()
 
+-- Rebuild the treesitter parsers whenever nvim-treesitter is updated.
+-- Must be defined before vim.pack.add() so it also fires on the first install.
+vim.api.nvim_create_autocmd('PackChanged', {
+    group = vim.api.nvim_create_augroup('custom-pack-changed', { clear = true }),
+    callback = function(ev)
+        local name, kind = ev.data.spec.name, ev.data.kind
+        if name == 'nvim-treesitter' and kind == 'update' then
+            if not ev.data.active then
+                vim.cmd.packadd('nvim-treesitter')
+            end
+            vim.cmd('TSUpdate')
+        end
+    end,
+})
 
--- Telescope config this is the thing for fuzzy finding
-local status, telescope_builtin = pcall(require, 'telescope.builtin')
-if status then
-    -- Module is available, use it
-    local builtin = require('telescope.builtin')
-    vim.keymap.set('n', '<leader>ff', builtin.find_files, { desc = 'Telescope find files' })
-    vim.keymap.set('n', '<leader>fg', builtin.live_grep, { desc = 'Telescope live grep' })
-    vim.keymap.set('n', '<leader>fb', builtin.buffers, { desc = 'Telescope buffers' })
-    vim.keymap.set('n', '<leader>fh', builtin.help_tags, { desc = 'Telescope help tags' })
-    require('telescope').setup{
-        pickers = {
-            find_files = {
-                theme="ivy"
-            },
-            live_grep = {
-                theme="ivy"
+vim.pack.add({
+    'https://github.com/nvim-mini/mini.pick',
+    'https://github.com/nvim-mini/mini.clue',
+    'https://github.com/mason-org/mason.nvim',
+    'https://github.com/neovim/nvim-lspconfig',
+    { src = 'https://github.com/nvim-treesitter/nvim-treesitter', version = 'main' },
+})
+
+-- LSP, code completion and treesitter highlighting -> lua/languages.lua
+require('languages')
+
+-- mini.pick config this is the thing for fuzzy finding (uses rg / fd when available)
+local pick = require('mini.pick')
+pick.setup({
+    source = {
+        -- the fallback file/directory icons are nerd font glyphs, so only show them when one is available
+        show = function(buf_id, items, query)
+            pick.default_show(buf_id, items, query, { show_icons = vim.g.have_nerd_font })
+        end,
+    },
+    -- full width window at the bottom of the screen, like telescope's ivy theme
+    window = {
+        config = function()
+            local height = math.floor(0.4 * vim.o.lines)
+            return {
+                anchor = 'NW',
+                row = vim.o.lines - height,
+                col = 0,
+                width = vim.o.columns,
+                height = height,
             }
-        }
-    }
-else
-    -- Module is not installed, handle it gracefully
-    print("Telescope is not installed")
-end
+        end,
+    },
+})
+vim.keymap.set('n', '<leader>ff', pick.builtin.files, { desc = 'Pick find files' })
+vim.keymap.set('n', '<leader>fg', pick.builtin.grep_live, { desc = 'Pick live grep' })
+vim.keymap.set('n', '<leader>fb', pick.builtin.buffers, { desc = 'Pick buffers' })
+vim.keymap.set('n', '<leader>fh', pick.builtin.help, { desc = 'Pick help tags' })
 
---if  package.loaded['telescope.builtin'] then
---end
+-- mini.clue shows a popup with the available keys after pressing a trigger key (like <leader>)
+local clue = require('mini.clue')
+clue.setup({
+    triggers = {
+        { mode = 'n', keys = '<Leader>' },
+        { mode = 'x', keys = '<Leader>' },
+        { mode = 'n', keys = 'g' },
+        { mode = 'x', keys = 'g' },
+        { mode = 'n', keys = "'" },
+        { mode = 'n', keys = '`' },
+        { mode = 'x', keys = "'" },
+        { mode = 'x', keys = '`' },
+        { mode = 'n', keys = '"' },
+        { mode = 'x', keys = '"' },
+        { mode = 'i', keys = '<C-r>' },
+        { mode = 'c', keys = '<C-r>' },
+        { mode = 'n', keys = '<C-w>' },
+        { mode = 'n', keys = 'z' },
+        { mode = 'x', keys = 'z' },
+        { mode = 'n', keys = '[' },
+        { mode = 'n', keys = ']' },
+        { mode = 'i', keys = '<C-x>' },
+    },
+    clues = {
+        { mode = 'n', keys = '<Leader>f', desc = '+Find' },
+        { mode = 'n', keys = '<Leader>t', desc = '+Terminal' },
+        clue.gen_clues.builtin_completion(),
+        clue.gen_clues.g(),
+        clue.gen_clues.marks(),
+        clue.gen_clues.registers(),
+        clue.gen_clues.windows(),
+        clue.gen_clues.z(),
+        clue.gen_clues.square_brackets(),
+    },
+    window = { delay = 300 },
+})
 
 -- ============================== TERMINAL CONFIG =============================
 -- exit terminal
@@ -104,85 +158,95 @@ vim.api.nvim_set_keymap('t', '<leader>te', [[<C-\><C-n>]], { noremap = true, sil
 vim.api.nvim_create_autocmd('TermOpen', {
     group = vim.api.nvim_create_augroup('custom-rem-open',{clear =true}),
     callback = function()
-        vim.opt.number = false
-        vim.opt.relativenumber = false
+        -- only for the terminal window, not for every window opened afterwards
+        vim.opt_local.number = false
+        vim.opt_local.relativenumber = false
+        vim.cmd.startinsert()
     end
 })
+-- start typing right away when moving into a terminal window
+vim.api.nvim_create_autocmd('BufEnter', {
+    group = vim.api.nvim_create_augroup('custom-term-enter', { clear = true }),
+    pattern = 'term://*',
+    command = 'startinsert',
+})
+-- <A-h/j/k/l> moves between windows, also straight out of a terminal
+for _, key in ipairs({ 'h', 'j', 'k', 'l' }) do
+    vim.keymap.set('n', '<A-' .. key .. '>', '<C-w>' .. key, { desc = 'Go to window ' .. key })
+    vim.keymap.set('t', '<A-' .. key .. '>', [[<C-\><C-n><C-w>]] .. key, { desc = 'Go to window ' .. key })
+end
 -- open a small terminal
 vim.keymap.set("n", "<leader>ts", function() 
     vim.cmd.vnew()
     vim.cmd.term()
     vim.cmd.wincmd("J")
     vim.api.nvim_win_set_height(0,10)
-end)
+end, { desc = 'Open small terminal' })
 -- ============================== Execute lua =============================
-vim.keymap.set("n", "<leader><leader>x", "<cmd>source %<CR>")
-vim.keymap.set("n", "<leader>x", ":.lua<CR>")
-vim.keymap.set("v", "<leader>x", ":lua<CR>")
+vim.keymap.set("n", "<leader><leader>x", "<cmd>source %<CR>", { desc = 'Source current file' })
+vim.keymap.set("n", "<leader>x", ":.lua<CR>", { desc = 'Execute line as lua' })
+vim.keymap.set("v", "<leader>x", ":lua<CR>", { desc = 'Execute selection as lua' })
 
 -- custom listener to highlight text on yanking
 vim.api.nvim_create_autocmd('TextYankPost', {
     desc = 'Highlight when yanking text',
     group = vim.api.nvim_create_augroup('kickstart-highlight-yank', {clear = true}),
     callback = function()
-        vim.highlight.on_yank()
+        vim.hl.on_yank()
     end
 })
--- ===============================iText shortcuts=============
-local function replace_pdf_files()
-    -- Get the current buffer content
-    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-    local pdf_pairs = {}
 
-    -- Find all Out pdf and Cmp pdf paths
-    for i, line in ipairs(lines) do
-        local out_match = line:match("^Out pdf:%s*file://(.+)$")
-        local cmp_match = line:match("^Cmp pdf:%s*file://(.+)$")
-        
-        if out_match then
-            -- Look ahead to find the next Cmp pdf
-            for j = i + 1, #lines do
-                local next_cmp_match = lines[j]:match("^Cmp pdf:%s*file://(.+)$")
-                if next_cmp_match then
-                    table.insert(pdf_pairs, {out = out_match, cmp = next_cmp_match})
-                    break
+
+
+-- Automatically check if files changed when gaining focus or entering a buffer
+vim.opt.autoread = true
+vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold" }, {
+  pattern = "*",
+  command = "silent! checktime",
+})
+
+
+
+-- ===============================iText shortcuts=============
+-- :ReplacePdfFiles / :ReplacePdfFilesAndQuit / <leader>rpd -> lua/itext-replace-pdf.lua
+-- :OpenCmp                                                 -> lua/itext-open-cmp.lua
+require('itext-replace-pdf')
+require('itext-open-cmp')
+
+-- :Wsp <name> opens the java and dotnet repo of <name> next to each other -> lua/workspaces.lua
+require('workspaces')
+
+-- =============================== Fennel generated functions =============
+-- Every function exported from lua/generated/*.lua becomes:
+--   * a global   -> :lua hello("guust") / :lua hello_window()
+--   * a command  -> :Hello guust       / :HelloWindow
+-- (command names may only contain letters/digits, so foo_bar -> FooBar)
+local function to_command_name(name)
+    return (name:gsub('(%a)([%w]*)_?', function(first, rest)
+        return first:upper() .. rest
+    end))
+end
+
+
+local generated_dir = vim.fn.stdpath('config') .. '/lua/generated'
+for _, file in ipairs(vim.fn.glob(generated_dir .. '/*.lua', false, true)) do
+    local modname = vim.fn.fnamemodify(file, ':t:r')
+    local ok, mod = pcall(require, 'generated.' .. modname)
+    if not ok then
+        vim.notify('failed to load generated.' .. modname .. ': ' .. tostring(mod), vim.log.levels.WARN)
+    elseif type(mod) == 'table' then
+        for name, fn in pairs(mod) do
+            if type(fn) == 'function' then
+                if string.match(name, "^%u") then
+                    _G[name] = fn
+                    local cmd_ok, err = pcall(vim.api.nvim_create_user_command, to_command_name(name), function(o)
+                        fn(unpack(o.fargs))
+                    end, { nargs = '*' })
+                    if not cmd_ok then
+                        vim.notify('could not create command for ' .. name .. ': ' .. tostring(err), vim.log.levels.WARN)
+                    end
                 end
             end
         end
     end
-
-    -- Check if any PDF pairs were found
-    if #pdf_pairs == 0 then
-        print("No PDF replacement pairs found")
-        return
-    end
-
-    -- Track successful and failed replacements
-    local successful_replacements = 0
-    local failed_replacements = 0
-
-    -- Replace each PDF pair
-    for _, pair in ipairs(pdf_pairs) do
-        -- Use vim.fn.system for file operations
-        local copy_cmd = string.format("cp %s %s", pair.out, pair.cmp)
-        local result = vim.fn.system(copy_cmd)
-        
-        -- Check for errors
-        if vim.v.shell_error ~= 0 then
-            print(string.format("Error replacing %s with %s: %s", pair.cmp, pair.out, result))
-            failed_replacements = failed_replacements + 1
-        else
-            successful_replacements = successful_replacements + 1
-        end
-    end
-
-    -- Provide summary
-    print(string.format("PDF Replacement Summary: %d successful, %d failed", 
-        successful_replacements, failed_replacements))
 end
-
--- Create a user command to call the function
-vim.api.nvim_create_user_command('ReplacePdfFiles', replace_pdf_files, {})
-
-require("itext-pr-urls")
-
